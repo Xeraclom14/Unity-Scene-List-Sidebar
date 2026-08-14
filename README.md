@@ -36,6 +36,7 @@ Everything is driven by a ScriptableObject you author yourself, so the list is c
 
 ## Requirements
 
+- Unity **2020.3** or newer (should work on older versions, but not tested. If it does, let me know so I can update this).
 
 ## Installation
 
