@@ -20,7 +20,7 @@ Everything is driven by a ScriptableObject you author yourself, so the list is c
 - Store named camera viewpoints per entry (position, rotation, zoom, and orthographic / 2D state).
 - Jump to one from the camera button on the row, or from the `Go to` submenu in the right-click menu. Opening the scene first if needed.
 - Capture the current Scene view as a POI with **Alt+Shift+P**, or from the entry's right-click menu, or with the _Capture From Scene View_ button in the inspector.
-- Name POIs with `/` to nest them into submenus like `Area 1/Subarea 1` and `Area 1/Subarea 2` group under one `Area 1` folder.
+- Name POIs with `/` to nest them into submenus like `Area 1/Subarea 1` and `Area 1/Subarea 2`, so those end up grouping under one `Area 1` folder.
 
 **Authoring, without leaving the window**
 
@@ -29,14 +29,13 @@ Everything is driven by a ScriptableObject you author yourself, so the list is c
 - _Add Child / Sibling (Current Scene)_ creates an entry pointing at whatever scene is open.
 - The add/edit dialog sets title, description, scene and/or icon, with a live preview of the row as it will appear in the list!
 - Drag rows to reorder or reparent. Drop on the upper or lower quarter of a row to place it before or after, or on the middle to make it a child.
-- Every change is undoable. (Trust me most addons don't even try to do this)
+- Every change is undoable (trust me most addons don't even try to do this).
+- Alternatively, you can do all of this from the SceneSidebarAsset Scriptable Object, but becomes cumbersome with a few nesting layers.
 
 ---
 
 ## Requirements
 
-- Unity **2020.3** or newer.
-- Editor only
 
 ## Installation
 
@@ -91,11 +90,22 @@ The keyboard shortcut is rebindable under **Edit > Shortcuts > Scene Sidebar**.
 - **Single-scene flow.** Opening an entry whose scene isn't loaded uses `OpenSceneMode.Single`, replacing everything currently open. Scenes that are already loaded are made active rather than reopened, so existing multi-scene setups aren't disturbed by navigating within them, but there's no way to open a scene additively from the sidebar.
 - **Nesting depth.** Unity's serializer caps self-referencing classes at 7 levels. Far beyond anything a sidebar needs, but that's the ceiling.
 - **Missing scenes.** If a scene asset is deleted, its row silently becomes a folder header rather than reporting the broken reference.
-- **Expansion state** resets to each entry's `Expanded By Default` flag whenever scripts recompile.
 - The data asset is editor-only by design. Don't reference it from runtime code.
+
+---
+
+## Changelog
+
+### 1.1
+
+- Expanded entries now save their state in order to not reset on script recompiles (using `SessionState`, resets on editor close).
+
+### 1.0
+
+- Initial release.
 
 ---
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+See [LICENSE](LICENSE).

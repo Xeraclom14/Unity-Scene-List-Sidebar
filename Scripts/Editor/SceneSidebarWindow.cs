@@ -18,6 +18,7 @@ public class SceneSidebarWindow : EditorWindow
     string search = "";
     bool searching;
     HashSet<SceneSidebarData.Entry> expanded = new HashSet<SceneSidebarData.Entry>();
+    bool expandedDirty;
 
     SceneSidebarData.Entry dragCandidate;
     Vector2 dragStartMousePos;
@@ -65,7 +66,7 @@ public class SceneSidebarWindow : EditorWindow
     {
         if (!data) data = FindData();
 
-        SeedExpanded();
+        LoadExpanded();
     }
 
     static SceneSidebarData FindData()
@@ -90,11 +91,80 @@ public class SceneSidebarWindow : EditorWindow
         return null;
     }
 
-    void SeedExpanded()
+    void LoadExpanded()
     {
         expanded.Clear();
 
-        if (data) SeedExpanded(data.entries);
+        if (!data) return;
+
+        string saved = SessionState.GetString(ExpandedKey(), null);
+
+        if (saved == null)
+        {
+            SeedExpanded(data.entries);
+            return;
+        }
+
+        foreach (string path in saved.Split(';'))
+        {
+            if (string.IsNullOrEmpty(path)) continue;
+
+            var entry = EntryAtPath(path);
+            if (entry != null) expanded.Add(entry);
+        }
+    }
+
+    void SaveExpanded()
+    {
+        if (!data) return;
+
+        var paths = new List<string>();
+        CollectExpanded(data.entries, "", paths);
+
+        SessionState.SetString(ExpandedKey(), string.Join(";", paths));
+    }
+
+    void CollectExpanded(List<SceneSidebarData.Entry> list, string prefix, List<string> paths)
+    {
+        if (list == null) return;
+
+        for (int i = 0; i < list.Count; i++)
+        {
+            var entry = list[i];
+            if (entry == null) continue;
+
+            string path = prefix.Length == 0 ? i.ToString() : $"{prefix}/{i}";
+
+            if (expanded.Contains(entry)) paths.Add(path);
+
+            CollectExpanded(entry.children, path, paths);
+        }
+    }
+
+    SceneSidebarData.Entry EntryAtPath(string path)
+    {
+        var list = data.entries;
+        SceneSidebarData.Entry entry = null;
+
+        foreach (string part in path.Split('/'))
+        {
+            if (list == null) return null;
+            if (!int.TryParse(part, out int index)) return null;
+            if (index < 0 || index >= list.Count) return null;
+
+            entry = list[index];
+            if (entry == null) return null;
+
+            list = entry.children;
+        }
+
+        return entry;
+    }
+
+    string ExpandedKey()
+    {
+        string path = data ? AssetDatabase.GetAssetPath(data) : "";
+        return "SceneSidebar.Expanded." + AssetDatabase.AssetPathToGUID(path);
     }
 
     void SeedExpanded(List<SceneSidebarData.Entry> list)
@@ -206,6 +276,12 @@ public class SceneSidebarWindow : EditorWindow
             action();
             Repaint();
         }
+
+        if (expandedDirty)
+        {
+            expandedDirty = false;
+            SaveExpanded();
+        }
     }
 
     void DrawEntries(List<SceneSidebarData.Entry> list, int depth, bool parentMatched)
@@ -231,6 +307,8 @@ public class SceneSidebarWindow : EditorWindow
             {
                 if (newExpanded) expanded.Add(entry);
                 else expanded.Remove(entry);
+
+                expandedDirty = true;
             }
 
             if (isExpanded && hasChildren)
@@ -249,7 +327,7 @@ public class SceneSidebarWindow : EditorWindow
             data = newData;
             string path = data ? AssetDatabase.GetAssetPath(data) : "";
             EditorPrefs.SetString(prefsKey, string.IsNullOrEmpty(path) ? "" : AssetDatabase.AssetPathToGUID(path));
-            SeedExpanded();
+            LoadExpanded();
         }
 
         GUIStyle searchStyle = GUI.skin.FindStyle("ToolbarSearchTextField");
@@ -295,7 +373,7 @@ public class SceneSidebarWindow : EditorWindow
 
         data = asset;
         EditorPrefs.SetString(prefsKey, AssetDatabase.AssetPathToGUID(path));
-        SeedExpanded();
+        LoadExpanded();
 
         Selection.activeObject = asset;
         EditorGUIUtility.PingObject(asset);
@@ -576,6 +654,7 @@ public class SceneSidebarWindow : EditorWindow
             else targetParent.Insert(zone == DropZone.Before ? index : index + 1, dragged);
         }
 
+        expandedDirty = true;
         EditorUtility.SetDirty(data);
     }
 
@@ -697,6 +776,7 @@ public class SceneSidebarWindow : EditorWindow
 
         data.entries.Add(entry);
 
+        expandedDirty = true;
         EditorUtility.SetDirty(data);
         Repaint();
     }
@@ -709,6 +789,7 @@ public class SceneSidebarWindow : EditorWindow
 
         entry.children.Add(child);
         expanded.Add(entry);
+        expandedDirty = true;
 
         EditorUtility.SetDirty(data);
         Repaint();
@@ -723,6 +804,7 @@ public class SceneSidebarWindow : EditorWindow
         if (index < 0) parent.Add(sibling);
         else parent.Insert(index + 1, sibling);
 
+        expandedDirty = true;
         EditorUtility.SetDirty(data);
         Repaint();
     }
@@ -733,6 +815,7 @@ public class SceneSidebarWindow : EditorWindow
 
         RemoveEntry(data.entries, entry);
         expanded.Remove(entry);
+        expandedDirty = true;
 
         EditorUtility.SetDirty(data);
         Repaint();
